@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Panel · ÓXIDO — Boletín meteorológico de Marte{% endblock %}
+{% block description %}Explora temperatura, presión y viento hora a hora en Marte con datos de Perseverance, Curiosity e InSight.{% endblock %}
+{% block body_class %}page-dash{% endblock %}
+
+{% macro wordmark() -%}
+  <svg class="wordmark-glyph" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M5 16h22M16 5c4.6 3.6 4.6 18.4 0 22M16 5c-4.6 3.6-4.6 18.4 0 22" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="23" cy="10.5" r="2.4" fill="#ffb23e"/></svg>
+{%- endmacro %}
+{% macro ico_arrow() -%}
+  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 10h12M10.5 5l5 5-5 5"/></svg>
+{%- endmacro %}
+
+{% block content %}
+<div class="dash" id="dash" data-initial='{{ initial|tojson }}'>
+  <header class="dash-bar">
+    <div class="dash-bar-inner">
+      <a class="wordmark" href="/" aria-label="ÓXIDO, portada">
+        {{ wordmark() }}<span class="wordmark-text">ÓXIDO</span>
+      </a>
+      <span class="crumb" aria-hidden="true">/</span>
+      <span class="crumb-current">Panel</span>
+      <nav class="dash-bar-links" aria-label="Recursos">
+        <a href="/#metodo">Método</a>
+        <a href="/#fuentes">Fuentes</a>
+        <a class="dash-bar-back" href="/">Portada</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container dash-main" id="contenido">
+    {% if not has_data %}
+      <section class="empty-panel glass-panel">
+        <h1>Todavía no hay lecturas en la base.</h1>
+        <p>El panel se alimenta de <span class="mono">data/mars_mvp.sqlite</span>. Descarga los archivos de NASA PDS y genera las lecturas horarias con un solo comando:</p>
+        <pre><code>python -m src.cli ingest</code></pre>
+        <p>Cuando termine, recarga esta página. Tarda unos minutos la primera vez; las siguientes ingesta reutilizan los archivos ya verificados.</p>
+        <a class="btn btn-amber" href="/">Volver a la portada {{ ico_arrow() }}</a>
+      </section>
+    {% else %}
+      <section class="dash-hero" aria-label="Cabecera del panel">
+        <div class="dash-hero-media" aria-hidden="true">
+          <img src="{{ url_for('static', filename='img/jezero-crop.jpg') }}" alt="" width="2500" height="1160" fetchpriority="high" decoding="async">
+        </div>
+        <div class="dash-hero-inner">
+          <div class="mission-tabs" role="tablist" aria-label="Elige una misión">
+            {% for b in initial.missions %}
+            <button
+              type="button"
+              class="mission-tab{% if not b.has_data %} is-empty{% endif %}"
+              role="tab"
+              id="tab-{{ b.id }}"
+              data-mission="{{ b.id }}"
+              aria-controls="dash-body"
+              aria-selected="false"
+              {% if not b.has_data %}disabled{% endif %}
+              style="--mc: {{ b.meta.color }}; --mc-ink: {{ b.meta.ink_color }}">
+              <span class="mission-tab-dot" aria-hidden="true"></span>
+              <span class="mission-tab-rover">{{ b.meta.rover }}</span>
+              <span class="mission-tab-meta">{{ b.meta.instrument }} · {{ b.meta.mission }}</span>
+            </button>
+            {% endfor %}
+          </div>
+          <div class="dash-head">
+            <div class="dash-head-main">
+              <h1 id="mission-title">Panel meteorológico</h1>
+              <p class="dash-sub" id="mission-sub">Elige un sol para explorar su ciclo diurno.</p>
+            </div>
+            <dl class="freshness-inline" id="freshness" aria-label="Capas de frescura de los datos"></dl>
+          </div>
+        </div>
+      </section>
+
+      <div class="dash-body" id="dash-body" role="tabpanel" aria-labelledby="tab-M2020">
+        <section class="sheet sheet-sol" aria-labelledby="sol-heading">
+          <div class="sol-bar">
+            <h2 class="sol-heading" id="sol-heading">Sol <span class="sol-number" id="sol-number">—</span></h2>
+            <div class="sol-nav">
+              <button type="button" class="sol-arrow" id="sol-prev" aria-label="Sol anterior en la muestra">
+                <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>
+              </button>
+              <button type="button" class="sol-arrow" id="sol-next" aria-label="Sol siguiente en la muestra">
+                <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="sol-rail">
+            <div class="sol-list" id="sol-list" role="group" aria-label="Sols ingeridos de la misión"></div>
+          </div>
+          <p class="sol-note" id="sol-note"></p>
+          <div class="kpis" id="kpis" aria-live="polite"></div>
+        </section>
+
+        <section class="charts" aria-label="Series horarias del sol seleccionado">
+          <article class="chart-card chart-card-wide">
+            <header class="chart-head">
+              <div>
+                <h2>Temperatura</h2>
+                <p class="chart-sub" id="sub-temp">Media horaria LMST en °C</p>
+              </div>
+            </header>
+            <div class="chart-host" id="chart-temp"></div>
+          </article>
+
+          <article class="chart-card">
+            <header class="chart-head">
+              <div>
+                <h2>Rosa de viento</h2>
+                <p class="chart-sub" id="sub-rose">Velocidad media por dirección de procedencia</p>
+              </div>
+            </header>
+            <div class="chart-host chart-host-rose" id="chart-rose"></div>
+          </article>
+
+          <article class="chart-card chart-card-wide">
+            <header class="chart-head">
+              <div>
+                <h2>Presión</h2>
+                <p class="chart-sub" id="sub-pressure">Media horaria LMST en Pa</p>
+              </div>
+            </header>
+            <div class="chart-host" id="chart-pressure"></div>
+          </article>
+
+          <article class="chart-card">
+            <header class="chart-head">
+              <div>
+                <h2>Viento por hora</h2>
+                <p class="chart-sub" id="sub-wind">Velocidad media en m/s y hacia dónde sopla</p>
+              </div>
+            </header>
+            <div class="chart-host" id="chart-wind"></div>
+          </article>
+        </section>
+
+        <section class="sheet sheet-trend" aria-labelledby="trend-title">
+          <header class="sheet-head">
+            <div>
+              <h2 id="trend-title">Evolución entre los sols ingeridos</h2>
+              <p class="sheet-sub">Cada punto es un sol: el punto marca la media de sus horas válidas y la banda, el mínimo y el máximo. Pulsa un sol para abrirlo.</p>
+            </div>
+            <p class="sheet-tag mono" id="trend-tag"></p>
+          </header>
+          <div class="trend-grid" id="trend-grid"></div>
+        </section>
+
+        <section class="sheet sheet-table" aria-labelledby="table-title">
+          <header class="sheet-head">
+            <div>
+              <h2 id="table-title">Tabla horaria</h2>
+              <p class="sheet-sub">Las 24 franjas LMST del sol seleccionado tal como están guardadas en <span class="mono">mars_weather</span>. «—» significa sin dato válido.</p>
+            </div>
+            <p class="sheet-tag mono" id="table-tag"></p>
+          </header>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Tabla horaria del sol, desplazable horizontalmente">
+            <table class="data-table" id="hourly-table">
+              <thead>
+                <tr>
+                  <th scope="col">Hora LMST</th>
+                  <th scope="col" class="num">Temperatura <span>°C</span></th>
+                  <th scope="col" class="num">Presión <span>Pa</span></th>
+                  <th scope="col" class="num">Viento <span>m/s</span></th>
+                  <th scope="col" class="num">Dirección <span>°</span></th>
+                  <th scope="col">Calidad</th>
+                  <th scope="col">Fuente</th>
+                </tr>
+              </thead>
+              <tbody id="hourly-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="sheet sheet-sources" aria-labelledby="sources-title">
+          <header class="sheet-head">
+            <div>
+              <h2 id="sources-title">Archivos PDS de este sol</h2>
+              <p class="sheet-sub">Cada fila es un archivo original descargado a <span class="mono">data/raw</span>, con su URL, tamaño, fecha de publicación en PDS y huella SHA-256.</p>
+            </div>
+            <p class="sheet-tag mono" id="sources-tag"></p>
+          </header>
+          <ul class="source-files" id="sol-sources"></ul>
+        </section>
+
+        <section class="sheet sheet-compare" aria-labelledby="compare-title">
+          <header class="sheet-head">
+            <div>
+              <h2 id="compare-title">Las tres misiones frente a frente</h2>
+              <p class="sheet-sub">Resumen de todos los sols ingeridos por misión. Es una muestra curada, no una serie continua: sirve para comparar, no para calcular climas.</p>
+            </div>
+          </header>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Comparativa de misiones, desplazable horizontalmente">
+            <table class="data-table compare-table" id="compare-table"></table>
+          </div>
+        </section>
+      </div>
+    {% endif %}
+  </main>
+
+  <footer class="dash-footer">
+    <div class="container dash-footer-inner">
+      <p>ÓXIDO · Boletín meteorológico de Marte · Datos: NASA PDS (Atmospheres Node) · Proyecto independiente sin afiliación con NASA ni JPL.</p>
+      <p><a href="/#fuentes">Fuentes y DOI</a> · <a href="/#metodo">Método</a> · <a href="/">Portada</a></p>
+    </div>
+  </footer>
+</div>
+<div class="chart-tip" id="chart-tip" role="status" aria-live="polite" hidden></div>
+<div class="iris" id="iris" aria-hidden="true"></div>
+{% endblock %}
+
+{% block scripts %}
+{% if has_data %}
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endif %}
+{% endblock %}

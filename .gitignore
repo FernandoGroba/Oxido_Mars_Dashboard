@@ -1,0 +1,19 @@
+# Entorno virtual
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Datos crudos y procesados (reproducibles con `python -m src.cli ingest`)
+data/raw/
+data/processed/
+data/*.sqlite
+data/*.sqlite-*
+# La base de muestra se versiona para que el panel funcione nada más clonar
+!data/mars_mvp.sqlite
+
+# Herramientas de diseño y variables de entorno
+.impeccable/
+.env

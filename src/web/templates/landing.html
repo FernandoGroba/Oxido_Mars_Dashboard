@@ -1,0 +1,439 @@
+{% extends "base.html" %}
+{% block title %}ÓXIDO — Boletín meteorológico de Marte{% endblock %}
+{% block description %}El tiempo de hoy en Marte con datos reales de la NASA PDS: temperatura, presión y viento de Perseverance en el cráter Jezero, más Curiosity e InSight.{% endblock %}
+{% block body_class %}page-landing{% endblock %}
+
+{% macro wordmark() -%}
+  <svg class="wordmark-glyph" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M5 16h22M16 5c4.6 3.6 4.6 18.4 0 22M16 5c-4.6 3.6-4.6 18.4 0 22" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="23" cy="10.5" r="2.4" fill="#ffb23e"/></svg>
+{%- endmacro %}
+{% macro ico_arrow() -%}
+  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M3.5 10h12M10.5 5l5 5-5 5"/></svg>
+{%- endmacro %}
+{% macro ico_ext() -%}
+  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M6 14 14 6M7.5 6H14v6.5"/></svg>
+{%- endmacro %}
+{% macro ico_chev(dir) -%}
+  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="{{ 'M12.5 4.5 7 10l5.5 5.5' if dir == 'left' else 'M7.5 4.5 13 10l-5.5 5.5' }}"/></svg>
+{%- endmacro %}
+{% macro ico_down() -%}
+  <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M10 3.5v12M5 10.5l5 5 5-5"/></svg>
+{%- endmacro %}
+
+{% block content %}
+<header class="hero" id="inicio">
+  <div class="hero-media" aria-hidden="true">
+    <img src="{{ url_for('static', filename='img/jezero-crop.jpg') }}" alt="" width="2500" height="1160" fetchpriority="high" decoding="async">
+  </div>
+  <div class="hero-veil" aria-hidden="true"></div>
+  <div class="hero-motes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+  <nav class="topbar" aria-label="Principal">
+    <a class="wordmark" href="/" aria-label="ÓXIDO, portada">
+      {{ wordmark() }}
+      <span class="wordmark-text">ÓXIDO</span>
+    </a>
+    <ul class="topbar-links">
+      <li><a href="#variables">Variables</a></li>
+      <li><a href="#misiones">Misiones</a></li>
+      <li><a href="#metodo">Método</a></li>
+      <li><a href="#fuentes">Fuentes</a></li>
+    </ul>
+    <a class="topbar-cta" href="/dashboard">Abrir el panel {{ ico_arrow() }}</a>
+  </nav>
+
+  {% if hero %}
+  {% set s = hero.summary %}
+  {% set m = hero.meta %}
+  <div class="hero-grid">
+    <div class="hero-rail hero-rail-left">
+      <section class="glass hero-stats" aria-label="Viento y temperatura máximos del sol {{ hero.sol }}">
+        <div class="stat">
+          <strong><span id="hero-windmax">{{ s.wind_max|num(1) }}</span><small id="hero-windmax-unit">m/s</small></strong>
+          <span class="stat-label" id="hero-windmax-label">Viento máx</span>
+        </div>
+        <div class="stat">
+          <strong><span id="hero-tempmax">{{ s.temp_max|num(1) }}</span><small>°C</small></strong>
+          <span class="stat-label">Temp. máx</span>
+        </div>
+      </section>
+
+      <section class="glass panel panel-cycle" aria-labelledby="ciclo-title">
+        <header class="panel-head">
+          <div>
+            <h2 id="ciclo-title">Ciclo diurno</h2>
+            <p class="panel-cap" id="hero-orb-cap">Sol {{ hero.sol }} · {{ m.rover }} · {{ m.instrument }}</p>
+          </div>
+          <svg class="panel-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.5M12 18.9v2.5M2.6 12h2.5M18.9 12h2.5M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M18.6 5.4l-1.7 1.7M7.1 16.9l-1.7 1.7"/></svg>
+        </header>
+
+        <div class="orbwrap">
+          <svg class="orb-rings" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+            <circle class="orb-ring-outer" cx="120" cy="120" r="115"/>
+            <circle class="orb-ring-track" cx="120" cy="120" r="98"/>
+            <circle class="orb-ring-arc" id="orb-arc" cx="120" cy="120" r="98" transform="rotate(-90 120 120)"/>
+            <g class="orb-ticks" id="orb-ticks"></g>
+          </svg>
+          <div class="orb">
+            <span class="orb-value" id="orb-value">{{ s.temp_avg|num(1) }}</span>
+            <span class="orb-unit" id="orb-unit">°C</span>
+            <span class="orb-label" id="orb-label">media del sol</span>
+          </div>
+          <span class="orb-badge" id="orb-badge">{{ [s.temp_hours or 0, s.pressure_hours or 0, s.wind_hours or 0]|max }}/24 h</span>
+        </div>
+
+        <div class="panel-foot">
+          <div class="sol-switch">
+            <button type="button" class="icon-btn" id="hero-prev" aria-label="Sol anterior de la muestra">{{ ico_chev('left') }}</button>
+            <span class="pill amber" id="hero-sol-chip">Sol {{ hero.sol }}</span>
+            <button type="button" class="icon-btn" id="hero-next" aria-label="Sol siguiente de la muestra">{{ ico_chev('right') }}</button>
+            <span class="sol-index mono" id="hero-sol-index">{{ hero.index + 1 }} / {{ hero.sols|length }}</span>
+          </div>
+          <div class="pillrow">
+            <span class="pill">{{ hero.mission }}</span>
+            <span class="pill">{{ m.site|replace('Cráter ', '') }}</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="hero-center">
+      <p class="hero-chip"><span class="pulse-dot" aria-hidden="true"></span>Boletín meteorológico · NASA PDS</p>
+      <h1 class="hero-title">Marte,<br>hoy</h1>
+      <p class="hero-sub"><b>{{ m.rover }}</b><span aria-hidden="true">·</span>{{ m.site }}<span aria-hidden="true">·</span>Sol <span id="hero-sol-inline">{{ hero.sol }}</span></p>
+      <div class="hero-center-foot">
+        <a class="hero-cue" href="#variables">{{ ico_down() }}<span>Bajar al parte</span></a>
+        <p class="hero-credit">Cráter Jezero, mirador Van Zyl · NASA/JPL-Caltech · PIA23727</p>
+      </div>
+    </div>
+
+    <div class="hero-rail hero-rail-right">
+      <section class="glass hero-stats" aria-label="Presión media y cobertura del sol {{ hero.sol }}">
+        <div class="stat">
+          <strong><span id="hero-pavg">{{ s.pressure_avg|num(1) }}</span><small>Pa</small></strong>
+          <span class="stat-label">Presión media</span>
+        </div>
+        <div class="stat">
+          <strong><span id="hero-coverage">{{ [s.temp_hours or 0, s.pressure_hours or 0, s.wind_hours or 0]|max }}</span><small>/24 h</small></strong>
+          <span class="stat-label">Cobertura</span>
+        </div>
+      </section>
+
+      <section class="glass panel panel-view" aria-labelledby="vista-title">
+        <header class="panel-head">
+          <div>
+            <h2 id="vista-title">Vista</h2>
+            <p class="panel-cap" id="hero-vista-cap">Serie horaria LMST · {{ s.temp_hours }}/24 h con dato</p>
+          </div>
+          <svg class="panel-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19V5M4 19h16M8 15l3.4-4.2 3.1 2.4L19 8"/></svg>
+        </header>
+
+        <div class="seg-tabs" role="tablist" aria-label="Variable de la vista rápida" id="hero-tabs">
+          <button type="button" role="tab" class="seg-tab is-active" id="hero-tab-temp" data-variable="temp" aria-selected="true" aria-controls="hero-chart" tabindex="0">Temperatura</button>
+          <button type="button" role="tab" class="seg-tab" id="hero-tab-pressure" data-variable="pressure" aria-selected="false" aria-controls="hero-chart" tabindex="-1">Presión</button>
+          <button type="button" role="tab" class="seg-tab" id="hero-tab-wind" data-variable="wind" aria-selected="false" aria-controls="hero-chart" tabindex="-1">Viento</button>
+        </div>
+
+        <div class="hero-chart" id="hero-chart" role="tabpanel" aria-labelledby="hero-tab-temp">
+          <p class="chart-loading">Cargando serie horaria…</p>
+        </div>
+
+        <dl class="vista-stats" id="hero-stats">
+          <div><dt>mín</dt><dd id="hero-min">{{ s.temp_min|num(1) }} °C</dd></div>
+          <div><dt>máx</dt><dd id="hero-max">{{ s.temp_max|num(1) }} °C</dd></div>
+          <div><dt>media</dt><dd id="hero-avg">{{ s.temp_avg|num(1) }} °C</dd></div>
+        </dl>
+        <p class="vista-note" id="hero-note" hidden></p>
+
+        <a class="cta" id="hero-cta" href="/dashboard?mision={{ hero.mission }}&sol={{ hero.sol }}">Abrir el panel completo {{ ico_arrow() }}</a>
+      </section>
+    </div>
+  </div>
+  {% else %}
+  <div class="hero-grid hero-grid-empty">
+    <div class="hero-center">
+      <p class="hero-chip"><span class="pulse-dot" aria-hidden="true"></span>Boletín meteorológico · NASA PDS</p>
+      <h1 class="hero-title">Marte,<br>hoy</h1>
+      <p class="hero-sub">Sin lecturas todavía en la base</p>
+      <div class="hero-center-foot">
+        <a class="hero-cue" href="#variables">{{ ico_down() }}<span>Bajar al parte</span></a>
+        <p class="hero-credit">Cráter Jezero, mirador Van Zyl · NASA/JPL-Caltech · PIA23727</p>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if has_data %}
+  <div class="ticker" aria-label="Lecturas más recientes por misión">
+    <div class="ticker-track">
+      <b class="ticker-label">Últimas lecturas</b>
+      {% for b in missions if b.has_data and b.latest and b.latest.last_reading %}
+        {% set r = b.latest.last_reading %}
+        <span class="ticker-item" title="Última lectura publicada: sol {{ b.latest.sol }}, {{ r.lmst }} LMST">
+          <span class="ticker-dot" style="background: {{ b.meta.color }}"></span>
+          <span class="ticker-name">{{ b.meta.rover }}</span>
+          <span class="mono">sol {{ b.latest.sol }}</span>
+          {% if r.temp_c is not none %}<span class="mono">T {{ r.temp_c|num(1) }} °C</span>{% endif %}
+          {% if r.pressure_pa is not none %}<span class="mono">P {{ r.pressure_pa|num(1) }} Pa</span>{% endif %}
+          {% if r.wind_speed_mps is not none %}<span class="mono">V {{ r.wind_speed_mps|num(1) }} m/s</span>{% endif %}
+        </span>
+      {% endfor %}
+      <span class="ticker-item ticker-end"><span class="ticker-seal mono">LATEST RELEASE</span>NASA PDS</span>
+    </div>
+  </div>
+  {% endif %}
+</header>
+
+<main id="contenido">
+
+  <section class="section" id="variables">
+    <div class="container">
+      <div class="section-head">
+        <h2>Cuatro variables, una hora cada vez.</h2>
+        <p class="section-lead">Los instrumentos de cada misión registran muchas veces por segundo. Aquí cada sol se resume en 24 franjas de una hora LMST (hora solar media local) para que se pueda leer de un vistazo.</p>
+      </div>
+
+      {% if variables %}
+      <ol class="ledger">
+        {% for v in variables %}
+        <li class="ledger-row">
+          <div class="ledger-unit" aria-hidden="true"><span>{{ v.unit }}</span></div>
+          <div class="ledger-body">
+            <h3>{{ v.name }}</h3>
+            <p>{{ v.desc }}</p>
+            <p class="ledger-sensor">{{ v.sensors }}</p>
+          </div>
+          <div class="ledger-range">
+            {% if v.key == 'wind_dir' %}
+              <span class="range-label">Escala</span>
+              <strong>0° – 360°</strong>
+              <span class="range-meta">Media circular por hora</span>
+            {% else %}
+              <span class="range-label">Rango observado</span>
+              <strong>{{ v.observed_min|num(1) }} … {{ v.observed_max|num(1) }} <small>{{ v.unit }}</small></strong>
+              <span class="range-meta">en {{ v.missions|length }} misión{{ 'es' if v.missions|length != 1 else '' }}</span>
+            {% endif %}
+            <div class="ledger-missions">
+              {% for m in v.missions %}
+                <a href="/dashboard?mision={{ m.id }}" class="mission-pill" style="--mc: {{ m.color }}" title="Abrir el panel de {{ m.rover }}"><span class="mission-pill-dot" aria-hidden="true"></span>{{ m.rover }}</a>
+              {% endfor %}
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="empty-note">Aún no hay datos ingeridos. Ejecuta <code>python -m src.cli ingest</code> y recarga esta página.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section section-missions" id="misiones">
+    <div class="container">
+      <div class="section-head">
+        <h2>Tres rovers, tres atmósferas.</h2>
+        <p class="section-lead">Jezero, Gale y Elysium Planitia están a distinta latitud y altitud. La misma columna de aire se comporta de forma distinta en cada sitio; aquí se puede comparar.</p>
+      </div>
+
+      <div class="missions">
+        {% for b in missions %}
+        {% set m = b.meta %}
+        <article class="mission-row" style="--mc: {{ m.color }}; --mc-ink: {{ m.ink_color }}">
+          <div class="mission-id">
+            <h3><span class="mission-mark" aria-hidden="true"></span>{{ m.rover }}</h3>
+            <p class="mission-sub">{{ m.mission }} · {{ m.instrument }}</p>
+            <p class="mission-status"><span class="status-dot" aria-hidden="true"></span>{{ m.status }}</p>
+          </div>
+          <div class="mission-desc">
+            <p>{{ m.note }}</p>
+            <p class="mission-place">{{ m.site }} · {{ m.coords }} · aterrizaje {{ m.landed }}</p>
+          </div>
+          <div class="mission-data">
+            {% if b.has_data %}
+              {% set ov = b.overview %}
+              <dl class="mission-stats">
+                <div><dt>Temperatura</dt><dd>{{ ov.temp_min|num(1) }} a {{ ov.temp_max|num(1) }} °C</dd></div>
+                <div><dt>Presión</dt><dd>{{ ov.pressure_min|num(1) }}–{{ ov.pressure_max|num(1) }} Pa</dd></div>
+                <div><dt>Viento</dt><dd>{% if ov.wind_max is not none %}media {{ ov.wind_avg|num(1) }} · máx {{ ov.wind_max|num(1) }} m/s{% else %}sin dato{% endif %}</dd></div>
+                <div><dt>Muestra</dt><dd>{{ ov.sols }} sols · {{ ov.readings }} h · {{ ov.data_files }} archivos</dd></div>
+              </dl>
+            {% else %}
+              <p class="mission-empty">Sin ingesta todavía para esta misión.</p>
+            {% endif %}
+            <a class="mission-link" href="/dashboard?mision={{ b.id }}">Abrir el panel de {{ m.rover }} {{ ico_arrow() }}</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="pano" aria-label="Panorama del cráter Jezero">
+    <figure>
+      <div class="pano-frame">
+        <img src="{{ url_for('static', filename='img/jezero-crop.jpg') }}" alt="Panorama del cráter Jezero tomado por el mástil de Perseverance: rocas oscuras en primer plano y la ladera del cráter al fondo, bajo un cielo beige." width="2500" height="1160" loading="lazy" decoding="async">
+      </div>
+      <figcaption class="container">
+        <span>El cráter Jezero desde el mirador Van Zyl, donde trabaja Perseverance desde 2021.</span>
+        <span class="mono">NASA/JPL-Caltech · PIA23727</span>
+      </figcaption>
+    </figure>
+  </section>
+
+  {% if hero %}
+  <section class="section" id="sol">
+    <div class="container feature-split">
+      <div class="feature-copy">
+        <h2>Un sol dura 24 franjas horarias.</h2>
+        <p>Cada archivo original de PDS —con decenas de miles de filas por sol— se guarda intacto en <code>data/raw</code>. Después se agrupa por hora solar media local y se valida variable a variable.</p>
+        <dl class="notes">
+          <div>
+            <dt>Promedio, no instantánea</dt>
+            <dd>Cada punto de la curva es la media de todas las lecturas válidas dentro de esa hora LMST.</dd>
+          </div>
+          <div>
+            <dt>Dirección circular</dt>
+            <dd>El viento se promedia con vectores unitarios para que 350° y 10° den norte (0°) y no sur (180°).</dd>
+          </div>
+          <div>
+            <dt>Centinelas y rangos</dt>
+            <dd>Los valores <span class="mono">-999</span> o <span class="mono">999999999</span> y los que caen fuera de rango físico se descartan. Cada fila lleva su marca de calidad.</dd>
+          </div>
+          <div>
+            <dt>Trazabilidad</dt>
+            <dd>La columna <span class="mono">source_file</span> de cada hora nombra los archivos PDS exactos que la alimentaron.</dd>
+          </div>
+        </dl>
+      </div>
+      <figure class="diurnal-demo glass-panel">
+        <figcaption>
+          <span class="demo-title">Temperatura hora a hora</span>
+          <span class="demo-meta">{{ hero.meta.rover }} · {{ hero.meta.instrument }} · sol <span id="demo-sol">{{ hero.sol }}</span> · {{ hero.meta.site }}</span>
+        </figcaption>
+        <div class="chart-host" id="landing-chart" data-mission="{{ hero.mission }}" data-sol="{{ hero.sol }}" style="--mc: {{ hero.meta.color }}; --mc-ink: {{ hero.meta.ink_color }}">
+          <p class="chart-loading">Cargando serie horaria…</p>
+        </div>
+        <p class="chart-caption" id="landing-chart-caption">Media horaria LMST en °C. Pasa el cursor o toca la curva para ver cada hora.</p>
+      </figure>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="section section-ink" id="metodo">
+    <div class="container">
+      <div class="section-head section-head-globe">
+        <div class="section-head-copy">
+          <h2>De Marte a esta página, sin atajos.</h2>
+          <p class="section-lead">No hay descargas en directo ni modelos orbitales. Solo archivos publicados en el archivo planetario de la NASA (PDS), normalizados y con su huella verificable.</p>
+        </div>
+        <figure class="globe-fig">
+          <span class="globe-orbit" aria-hidden="true"></span>
+          <img src="{{ url_for('static', filename='img/mars-globe.jpg') }}" alt="Marte entero fotografiado por la sonda Viking 1: un disco ocre con el casquete polar blanco arriba y el sistema de Valles Marineris cruzando el centro." width="391" height="391" loading="lazy" decoding="async">
+          <figcaption>Marte · Viking 1 Orbiter<br>NASA/JPL-Caltech · PIA00407</figcaption>
+        </figure>
+      </div>
+
+      <ol class="pipeline">
+        <li>
+          <span class="step-marker mono" aria-hidden="true">01</span>
+          <h3>Archivo original</h3>
+          <p>Los productos PDS4 de cada instrumento se descargan tal cual y se guardan en <span class="mono">data/raw/&lt;misión&gt;/</span> con su URL, tamaño, fecha PDS y SHA-256 en <span class="mono">manifest.json</span>.</p>
+          <p class="pipeline-meta">{{ totals.data_files }} archivos de datos · {{ totals.data_bytes|bytes }}</p>
+        </li>
+        <li>
+          <span class="step-marker mono" aria-hidden="true">02</span>
+          <h3>Agregado y control de calidad</h3>
+          <p>Cada adaptador lee las columnas documentadas en la etiqueta PDS4, convierte kelvin a °C, descarta centinelas y promedia en 24 bins horarios por sol. El resultado se guarda con UPSERT idempotente en SQLite.</p>
+          <p class="pipeline-meta">{{ totals.readings|num(0) }} lecturas horarias · clave única (misión, instrumento, sol, LMST)</p>
+        </li>
+        <li>
+          <span class="step-marker mono" aria-hidden="true">03</span>
+          <h3>Lectura pública</h3>
+          <p>La web solo consulta la base local en modo lectura a través de una API JSON propia. Si un archivo PDS no está ingerido, no aparece: no se rellena con estimaciones.</p>
+          <p class="pipeline-meta">{{ totals.sols }} sols en {{ totals.missions_with_data }} misiones · series dispersas, no continuas</p>
+        </li>
+      </ol>
+
+      <div class="freshness">
+        <h3 class="freshness-title">Tres capas de frescura, siempre por separado</h3>
+        <div class="freshness-grid">
+          <div class="freshness-item">
+            <p class="freshness-label mono">TELEMETRY LINK</p>
+            <p class="freshness-value">Sin enlace en vivo</p>
+            <p class="freshness-desc">No hay stream ni descarga en tiempo real. Este sitio lee la última copia ingerida desde el archivo PDS; entre la publicación y la ingesta puede haber días.</p>
+          </div>
+          <div class="freshness-item">
+            <p class="freshness-label mono">ORBITAL MODEL</p>
+            <p class="freshness-value">No se usa</p>
+            <p class="freshness-desc">Ningún modelo orbital, reanálisis ni pronóstico alimenta las cifras. Los productos «derived» de MEDA e InSight son los que publica el equipo de misión en PDS.</p>
+          </div>
+          <div class="freshness-item">
+            <p class="freshness-label mono">LATEST RELEASE</p>
+            <p class="freshness-value">{% if latest_pds_modified %}PDS modificado el {{ latest_pds_modified|fecha('short') }}{% else %}Sin archivos{% endif %}</p>
+            <p class="freshness-desc">{% if runs and runs[0] %}Última ingesta: {{ runs[0].finished_at|fecha }}.{% else %}Aún no se ha ejecutado la ingesta.{% endif %} Datos hasta el sol {{ totals.last_sol if totals.last_sol is not none else '—' }}; no es una serie continua.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="fuentes">
+    <div class="container">
+      <div class="section-head">
+        <h2>Fuentes y cómo citarlas.</h2>
+        <p class="section-lead">Todos los datos vienen del nodo de Atmósferas del Planetary Data System (NASA PDS / NMSU). Cada bundle tiene su DOI; los archivos concretos usados se listan en el panel de cada sol.</p>
+      </div>
+
+      <div class="sources">
+        {% for b in missions %}
+        {% set m = b.meta %}
+        <article class="source-row" style="--mc: {{ m.color }}; --mc-ink: {{ m.ink_color }}">
+          <div class="source-main">
+            <h3><span class="source-dot" aria-hidden="true"></span>{{ m.instrument }} <span>· {{ m.rover }}</span></h3>
+            <p class="source-bundle mono">{{ m.bundle_name }}</p>
+          </div>
+          <div class="source-detail">
+            <p>{{ m.csv_columns.temp }} · {{ m.csv_columns.pressure }} · {{ m.csv_columns.wind }}</p>
+            <p class="source-release">{{ m.release }}</p>
+          </div>
+          <div class="source-links">
+            <a href="{{ m.doi_url }}" rel="noopener" target="_blank">DOI {{ m.doi }} {{ ico_ext() }}</a>
+            <a href="{{ m.bundle_url }}" rel="noopener" target="_blank">Ver bundle en PDS {{ ico_ext() }}</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+
+      <p class="source-foot">Productos citados: MEDA (Rodriguez-Manfredi et al., bundle <span class="mono">mars2020_meda</span>), REMS (bundle <span class="mono">msl_rems_bundle</span>), InSight APSS (bundle <span class="mono">twins_bundle</span> y <span class="mono">ps_bundle</span>). Imagen de portada y panorama: NASA/JPL-Caltech. Este es un proyecto independiente sin afiliación con NASA ni JPL.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container site-footer-grid">
+    <div class="footer-brand">
+      <a class="wordmark" href="/" aria-label="ÓXIDO, portada">{{ wordmark() }}<span class="wordmark-text">ÓXIDO</span></a>
+      <p>Boletín meteorológico de Marte con datos abiertos de la NASA PDS.</p>
+    </div>
+    <ul class="footer-links">
+      <li><a href="/dashboard">Panel</a></li>
+      <li><a href="#variables">Variables</a></li>
+      <li><a href="#misiones">Misiones</a></li>
+      <li><a href="#metodo">Método</a></li>
+      <li><a href="#fuentes">Fuentes</a></li>
+    </ul>
+    <div class="footer-meta">
+      <p class="mono">Generado el {{ generated_at|fecha }}</p>
+      <p>Datos: NASA PDS · Imagen: NASA/JPL-Caltech · Hecho con Python, SQLite y SVG a mano.</p>
+    </div>
+  </div>
+</footer>
+
+{% if hero %}
+<script type="application/json" id="hero-data">{{ hero|tojson }}</script>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/landing.js') }}" defer></script>
+{% endblock %}
