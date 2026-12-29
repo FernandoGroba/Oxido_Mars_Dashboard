@@ -30,6 +30,10 @@ La selección de sols es **curada** y está en `src/config.py` (`CURATED_SOLS`):
 Requisitos: Python 3.10 o superior (desarrollado y probado con 3.15.2). La base de muestra (`data/mars_mvp.sqlite`, 22 sols y 445 lecturas) viene incluida en el repositorio, así que se puede arrancar directamente. Los archivos PDS crudos (`data/raw/`, ≈169 MB) no se versionan: se regeneran con `python -m src.cli ingest`.
 
 ```powershell
+# 0. Clonar el repositorio (la base de muestra ya viene dentro)
+git clone https://github.com/FernandoGroba/Oxido_Mars_Dashboard.git
+cd Oxido_Mars_Dashboard
+
 # 1. Entorno virtual e instalación (solo Flask)
 python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
@@ -132,9 +136,9 @@ Mars/
 ├── requirements.txt
 ├── .gitignore
 ├── data/
-│   ├── raw/                    # archivos PDS intactos por misión + manifest.json
-│   ├── processed/              # hourly_readings.csv, ingest_report.json
-│   └── mars_mvp.sqlite         # base SQLite
+│   ├── mars_mvp.sqlite         # base de muestra versionada (22 sols, 445 lecturas)
+│   ├── raw/                    # no versionado: archivos PDS intactos + manifest.json (lo crea `ingest`)
+│   └── processed/              # no versionado: hourly_readings.csv, ingest_report.json (lo crea `ingest`)
 ├── src/
 │   ├── cli.py                  # python -m src.cli ingest|status|serve
 │   ├── config.py               # rutas, rangos, misiones, sols curados, DOIs
